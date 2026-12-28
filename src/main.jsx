@@ -3,7 +3,7 @@ import { supabase } from "./supabase.js";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen, LayoutDashboard, Library, Target, NotebookPen, ChartNoAxesCombined,
-  Settings, Plus, Search, Clock3, Flame, CheckCircle2, Bell, Camera, Trash2,
+  Settings, Plus, Search, Clock3, Flame, CheckCircle2, Bell, Camera, Trash2, Download,
   ArrowLeft, ChevronRight, BookMarked, X, Save, ImagePlus, Sparkles, Menu,
   Pencil, CalendarDays, Timer, Upload, Filter, Heart, BookPlus, LogOut, Cloud, UserRound
 } from "lucide-react";
@@ -28,7 +28,7 @@ const navItems = [
   ["analytics", "Analitik", ChartNoAxesCombined], ["settings", "Pengaturan", Settings]
 ];
 
-function LibraryApp({ session, onSignOut }) {
+function LibraryApp({ session, onSignOut, onInstall }) {
   const [books, setBooks] = useState(() => readStore("ml-books", seedBooks));
   const [sessions, setSessions] = useState(() => readStore("ml-sessions", []));
   const [notes, setNotes] = useState(() => readStore("ml-notes", []));
@@ -229,17 +229,17 @@ function LibraryApp({ session, onSignOut }) {
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
-        <div className="brand"><div className="brand-icon"><BookOpen size={23}/></div><div><b>MY LIBRARY</b><small>Baca. Lacak. Tumbuh.</small></div></div>
+        <div className="brand"><div className="brand-icon"><BookOpen size={23}/></div><div><b>BACALAH!</b><small>Baca. Lacak. Tumbuh.</small></div></div>
         <div className="nav-label">MENU UTAMA</div>
         <nav>{navItems.map(([id, label, Icon]) => <button key={id} className={`nav-item ${page === id ? "active" : ""}`} onClick={() => { setPage(id); setMobileNav(false); setShowForm(false); }}><Icon size={18}/>{label}</button>)}</nav>
-        <div className="sidebar-bottom"><div className="gentle-card"><Heart size={18}/><b>Pelan-pelan saja.</b><p>Konsistensi kecil lebih berarti daripada perubahan besar yang sesaat.</p></div><small>MY LIBRARY · PERSONAL EDITION</small></div>
+        <div className="sidebar-bottom"><div className="gentle-card"><Heart size={18}/><b>Pelan-pelan saja.</b><p>Konsistensi kecil lebih berarti daripada perubahan besar yang sesaat.</p></div><small>BACALAH! · PERPUSTAKAAN PRIBADI</small></div>
       </aside>
 
       <main className="main">
         <header className="topbar">
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
-          <div className="breadcrumb">My Library <ChevronRight size={14}/><b>{navItems.find(n => n[0] === page)?.[1] || (page === "detail" ? "Detail Buku" : "Tambah Buku")}</b></div>
-          <div className="top-actions"><span className="cloud-status" title={cloudError || "Data tersimpan di Supabase"}><Cloud size={14}/>{cloudError ? "Periksa sinkronisasi" : cloudReady ? "Tersinkron" : "Menghubungkan..."}</span><span className="today-label"><CalendarDays size={15}/>{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</span><button className="icon-btn" title="Pengaturan reminder" onClick={() => setPage("settings")}><Bell size={18}/></button><button className="signout-btn" onClick={onSignOut} title="Keluar dari akun"><LogOut size={15}/> Keluar</button><div className="avatar"><UserRound size={16}/></div></div>
+          <div className="breadcrumb">Bacalah! <ChevronRight size={14}/><b>{navItems.find(n => n[0] === page)?.[1] || (page === "detail" ? "Detail Buku" : "Tambah Buku")}</b></div>
+          <div className="top-actions"><button className="install-btn" onClick={onInstall}><Download size={14}/> Instal Aplikasi</button><span className="cloud-status" title={cloudError || "Data tersimpan di Supabase"}><Cloud size={14}/>{cloudError ? "Periksa sinkronisasi" : cloudReady ? "Tersinkron" : "Menghubungkan..."}</span><span className="today-label"><CalendarDays size={15}/>{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</span><button className="icon-btn" title="Pengaturan reminder" onClick={() => setPage("settings")}><Bell size={18}/></button><button className="signout-btn" onClick={onSignOut} title="Keluar dari akun"><LogOut size={15}/> Keluar</button><div className="avatar"><UserRound size={16}/></div></div>
         </header>
 
         <div className="content">
@@ -296,7 +296,7 @@ function Empty({text,action}) { return <div className="empty-state"><BookOpen si
 function BookCard({book,onOpen,onEdit,onDelete}) { const pct=Math.round(book.last/book.pages*100);return <article className="book-card"><button className="cover-button" onClick={onOpen}><div className="book-cover" style={{background:book.color}}><div className="cover-mark"><BookOpen size={26}/></div><strong>{book.title}</strong><span>{book.author}</span></div></button><div className="book-card-info"><div className="book-card-title"><button onClick={onOpen}>{book.title}</button><div className="card-actions"><button title="Edit" onClick={onEdit}><Pencil size={14}/></button><button title="Hapus" onClick={onDelete}><Trash2 size={14}/></button></div></div><small>{book.author}</small><span className={`status ${book.status === "Selesai" ? "done" : book.status === "Sedang Dibaca" ? "reading" : ""}`}>{book.status}</span><div className="progress-label"><small>{book.last}/{book.pages} halaman</small><b>{pct}%</b></div><div className="progress"><span style={{width:`${pct}%`}}/></div></div></article>; }
 
 
-function AuthScreen() {
+function AuthScreen({ onInstall }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -308,7 +308,7 @@ function AuthScreen() {
       if (mode === "register") {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
         if (error) throw error;
-        setMessage(data.session ? "Akun berhasil dibuat. Silakan mulai menggunakan Bacalah2." : "Pendaftaran berhasil. Periksa email Anda untuk konfirmasi, lalu masuk kembali.");
+        setMessage(data.session ? "Akun berhasil dibuat. Silakan mulai menggunakan Bacalah!." : "Pendaftaran berhasil. Periksa email Anda untuk konfirmasi, lalu masuk kembali.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
@@ -317,9 +317,9 @@ function AuthScreen() {
     finally { setBusy(false); }
   }
   return <div className="auth-page"><section className="auth-card">
-    <div className="auth-brand"><div className="brand-icon"><BookOpen size={24}/></div><div><b>BACALAH2</b><small>Perpustakaan digital pribadi</small></div></div>
+    <div className="auth-brand"><div className="brand-icon"><BookOpen size={24}/></div><div><b>BACALAH!</b><small>Perpustakaan digital pribadi</small></div></div>
     <div className="eyebrow">RUANG MEMBACAMU</div>
-    <h1>{mode === "login" ? "Selamat datang kembali" : "Buat akun Bacalah2"}</h1>
+    <h1>{mode === "login" ? "Selamat datang kembali" : "Buat akun Bacalah!"}</h1>
     <p className="auth-desc">{mode === "login" ? "Masuk untuk membuka koleksi dan melanjutkan perjalanan membaca." : "Daftar dengan email agar koleksi bukumu tersimpan secara pribadi."}</p>
     <form onSubmit={submit} className="auth-form">
       <label>Email<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="nama@email.com"/></label>
@@ -332,6 +332,30 @@ function AuthScreen() {
   </section></div>;
 }
 function App() {
+  const [installPrompt, setInstallPrompt] = useState(null);
+  useEffect(() => {
+    const onBeforeInstall = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js").catch(error => console.error("PWA service worker:", error));
+    }
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+  }, []);
+  async function installApp() {
+    if (installPrompt) {
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      setInstallPrompt(null);
+      return;
+    }
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    alert(isIOS
+      ? 'Untuk memasang Bacalah!: buka menu Bagikan di Safari, lalu pilih "Tambahkan ke Layar Utama".'
+      : 'Jika tombol instal belum muncul, buka menu browser (⋮), lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".');
+  }
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);
   useEffect(() => {
@@ -345,7 +369,7 @@ function App() {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
   async function signOut() { await supabase.auth.signOut(); }
-  if (checking) return <div className="auth-loading">Membuka perpustakaan Bacalah2...</div>;
-  return session ? <LibraryApp session={session} onSignOut={signOut}/> : <AuthScreen/>;
+  if (checking) return <div className="auth-loading">Membuka perpustakaan Bacalah!...</div>;
+  return session ? <LibraryApp session={session} onSignOut={signOut} onInstall={installApp}/> : <AuthScreen onInstall={installApp}/>;
 }
 createRoot(document.getElementById("root")).render(<App />);
