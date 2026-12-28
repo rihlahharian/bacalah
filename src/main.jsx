@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabase.js";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen, LayoutDashboard, Library, Target, NotebookPen, ChartNoAxesCombined,
   Settings, Plus, Search, Clock3, Flame, CheckCircle2, Bell, Camera, Trash2,
   ArrowLeft, ChevronRight, BookMarked, X, Save, ImagePlus, Sparkles, Menu,
-  Pencil, CalendarDays, Timer, Upload, Filter, Heart, BookPlus
+  Pencil, CalendarDays, Timer, Upload, Filter, Heart, BookPlus, LogOut, Cloud, UserRound
 } from "lucide-react";
 import { createWorker } from "tesseract.js";
 import "./style.css";
@@ -27,7 +28,7 @@ const navItems = [
   ["analytics", "Analitik", ChartNoAxesCombined], ["settings", "Pengaturan", Settings]
 ];
 
-function App() {
+function LibraryApp({ session, onSignOut }) {
   const [books, setBooks] = useState(() => readStore("ml-books", seedBooks));
   const [sessions, setSessions] = useState(() => readStore("ml-sessions", []));
   const [notes, setNotes] = useState(() => readStore("ml-notes", []));
@@ -49,6 +50,67 @@ function App() {
   const [ocrProgress, setOcrProgress] = useState(0);
   const [mobileNav, setMobileNav] = useState(false);
   const [minutes, setMinutes] = useState("20");
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudError, setCloudError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadCloudLibrary() {
+      setCloudReady(false);
+      setCloudError("");
+      const { data, error } = await supabase.from("user_library").select("data").eq("user_id", session.user.id).maybeSingle();
+      if (!active) return;
+      if (error) {
+        setCloudError("Data cloud belum dapat dimuat. Periksa tabel Supabase.");
+        console.error("Supabase load error:", error);
+        return;
+      }
+      if (data?.data) {
+        const cloud = data.data;
+        setBooks(Array.isArray(cloud.books) ? cloud.books : []);
+        setSessions(Array.isArray(cloud.sessions) ? cloud.sessions : []);
+        setNotes(Array.isArray(cloud.notes) ? cloud.notes : []);
+        setGoals(cloud.goals || { daily: 20, monthly: 4, yearly: 48 });
+        setSettings(cloud.settings || { reminder: false, time: "20:00", days: "Setiap hari" });
+      } else {
+        const initial = {
+          books: readStore("ml-books", seedBooks),
+          sessions: readStore("ml-sessions", []),
+          notes: readStore("ml-notes", []),
+          goals: readStore("ml-goals", { daily: 20, monthly: 4, yearly: 48 }),
+          settings: readStore("ml-settings", { reminder: false, time: "20:00", days: "Setiap hari" })
+        };
+        setBooks(initial.books); setSessions(initial.sessions); setNotes(initial.notes);
+        setGoals(initial.goals); setSettings(initial.settings);
+        const { error: insertError } = await supabase.from("user_library").upsert({
+          user_id: session.user.id, data: initial, updated_at: new Date().toISOString()
+        });
+        if (insertError) {
+          setCloudError("Data awal belum tersimpan ke cloud.");
+          console.error("Supabase initial save error:", insertError);
+          return;
+        }
+      }
+      if (active) setCloudReady(true);
+    }
+    loadCloudLibrary();
+    return () => { active = false; };
+  }, [session.user.id]);
+
+  useEffect(() => {
+    if (!cloudReady) return;
+    const timer = setTimeout(async () => {
+      const payload = { books, sessions, notes, goals, settings };
+      const { error } = await supabase.from("user_library").upsert({
+        user_id: session.user.id, data: payload, updated_at: new Date().toISOString()
+      });
+      if (error) {
+        setCloudError("Sinkronisasi tertunda. Periksa koneksi internet.");
+        console.error("Supabase sync error:", error);
+      } else setCloudError("");
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [books, sessions, notes, goals, settings, cloudReady, session.user.id]);
 
   useEffect(() => localStorage.setItem("ml-books", JSON.stringify(books)), [books]);
   useEffect(() => localStorage.setItem("ml-sessions", JSON.stringify(sessions)), [sessions]);
@@ -177,7 +239,7 @@ function App() {
         <header className="topbar">
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
           <div className="breadcrumb">My Library <ChevronRight size={14}/><b>{navItems.find(n => n[0] === page)?.[1] || (page === "detail" ? "Detail Buku" : "Tambah Buku")}</b></div>
-          <div className="top-actions"><span className="today-label"><CalendarDays size={15}/>{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</span><button className="icon-btn" title="Pengaturan reminder" onClick={() => setPage("settings")}><Bell size={18}/></button><div className="avatar">M</div></div>
+          <div className="top-actions"><span className="cloud-status" title={cloudError || "Data tersimpan di Supabase"}><Cloud size={14}/>{cloudError ? "Periksa sinkronisasi" : cloudReady ? "Tersinkron" : "Menghubungkan..."}</span><span className="today-label"><CalendarDays size={15}/>{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</span><button className="icon-btn" title="Pengaturan reminder" onClick={() => setPage("settings")}><Bell size={18}/></button><button className="signout-btn" onClick={onSignOut} title="Keluar dari akun"><LogOut size={15}/> Keluar</button><div className="avatar"><UserRound size={16}/></div></div>
         </header>
 
         <div className="content">
@@ -233,4 +295,57 @@ function Stat({icon,label,value,hint}) { return <div className="stat-card"><div 
 function Empty({text,action}) { return <div className="empty-state"><BookOpen size={30}/><p>{text}</p>{action && <button className="text-link" onClick={action}>Buka perpustakaan <ChevronRight size={15}/></button>}</div>; }
 function BookCard({book,onOpen,onEdit,onDelete}) { const pct=Math.round(book.last/book.pages*100);return <article className="book-card"><button className="cover-button" onClick={onOpen}><div className="book-cover" style={{background:book.color}}><div className="cover-mark"><BookOpen size={26}/></div><strong>{book.title}</strong><span>{book.author}</span></div></button><div className="book-card-info"><div className="book-card-title"><button onClick={onOpen}>{book.title}</button><div className="card-actions"><button title="Edit" onClick={onEdit}><Pencil size={14}/></button><button title="Hapus" onClick={onDelete}><Trash2 size={14}/></button></div></div><small>{book.author}</small><span className={`status ${book.status === "Selesai" ? "done" : book.status === "Sedang Dibaca" ? "reading" : ""}`}>{book.status}</span><div className="progress-label"><small>{book.last}/{book.pages} halaman</small><b>{pct}%</b></div><div className="progress"><span style={{width:`${pct}%`}}/></div></div></article>; }
 
+
+function AuthScreen() {
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function submit(e) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    try {
+      if (mode === "register") {
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        if (error) throw error;
+        setMessage(data.session ? "Akun berhasil dibuat. Silakan mulai menggunakan Bacalah2." : "Pendaftaran berhasil. Periksa email Anda untuk konfirmasi, lalu masuk kembali.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      }
+    } catch (error) { setMessage(error.message || "Terjadi kesalahan. Coba kembali."); }
+    finally { setBusy(false); }
+  }
+  return <div className="auth-page"><section className="auth-card">
+    <div className="auth-brand"><div className="brand-icon"><BookOpen size={24}/></div><div><b>BACALAH2</b><small>Perpustakaan digital pribadi</small></div></div>
+    <div className="eyebrow">RUANG MEMBACAMU</div>
+    <h1>{mode === "login" ? "Selamat datang kembali" : "Buat akun Bacalah2"}</h1>
+    <p className="auth-desc">{mode === "login" ? "Masuk untuk membuka koleksi dan melanjutkan perjalanan membaca." : "Daftar dengan email agar koleksi bukumu tersimpan secara pribadi."}</p>
+    <form onSubmit={submit} className="auth-form">
+      <label>Email<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="nama@email.com"/></label>
+      <label>Password<input type="password" required minLength="6" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimal 6 karakter"/></label>
+      <button className="btn primary" disabled={busy}>{busy ? "Mohon tunggu..." : mode === "login" ? "Masuk" : "Buat Akun"}</button>
+    </form>
+    {message && <div className="auth-message">{message}</div>}
+    <p className="auth-switch">{mode === "login" ? "Belum punya akun?" : "Sudah punya akun?"} <button onClick={() => {setMode(mode === "login" ? "register" : "login");setMessage("");}}>{mode === "login" ? "Daftar sekarang" : "Masuk"}</button></p>
+    <small className="auth-foot">Data perpustakaan Anda hanya dapat diakses oleh akun Anda.</small>
+  </section></div>;
+}
+function App() {
+  const [session, setSession] = useState(null);
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) { setSession(data.session); setChecking(false); }
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession); setChecking(false);
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+  async function signOut() { await supabase.auth.signOut(); }
+  if (checking) return <div className="auth-loading">Membuka perpustakaan Bacalah2...</div>;
+  return session ? <LibraryApp session={session} onSignOut={signOut}/> : <AuthScreen/>;
+}
 createRoot(document.getElementById("root")).render(<App />);
