@@ -317,7 +317,7 @@ function AuthScreen({ onInstall }) {
     finally { setBusy(false); }
   }
   return <div className="auth-page"><section className="auth-card">
-    <div className="auth-brand"><div className="brand-icon"><BookOpen size={24}/></div><div><b>BACALAH!</b><small>Perpustakaan digital pribadi</small></div></div>
+    <div className="auth-brand"><div className="brand-icon"><BookOpen size={24}/></div><div><b>BACALAH!</b><small>Perpustakaan digital pribadi</small></div></div><button className="install-btn auth-install" onClick={onInstall}><Download size={14}/> Instal Aplikasi</button>
     <div className="eyebrow">RUANG MEMBACAMU</div>
     <h1>{mode === "login" ? "Selamat datang kembali" : "Buat akun Bacalah!"}</h1>
     <p className="auth-desc">{mode === "login" ? "Masuk untuk membuka koleksi dan melanjutkan perjalanan membaca." : "Daftar dengan email agar koleksi bukumu tersimpan secara pribadi."}</p>
