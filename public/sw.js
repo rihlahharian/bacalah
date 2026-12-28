@@ -1,5 +1,5 @@
-const CACHE_NAME = "bacalah-shell-v1";
-const APP_ROOT = "/bacalah2/";
+const CACHE_NAME = "bacalah-shell-v2";
+const APP_ROOT = "/bacalah/";
 const APP_SHELL = [APP_ROOT, APP_ROOT + "manifest.webmanifest", APP_ROOT + "icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
