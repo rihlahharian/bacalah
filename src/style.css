@@ -16,3 +16,5 @@
 .cloud-status{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#438178;background:#edf7f4;padding:6px 8px;border-radius:20px;white-space:nowrap}
 .signout-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 9px;color:#71818b;font-size:10px}
 @media(max-width:520px){.auth-card{padding:25px 20px}.cloud-status{display:none}.signout-btn{font-size:0;padding:7px}.signout-btn svg{width:17px;height:17px}}
+
+.install-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #d9e6e6;background:#f0f7f6;color:#286e69;border-radius:8px;padding:7px 10px;font-size:10px;font-weight:700;white-space:nowrap}.install-btn:hover{background:#e5f1ef}.auth-install{margin:-18px 0 24px}.install-btn svg{flex:none}@media(max-width:520px){.top-actions .install-btn{font-size:0;padding:7px}.top-actions .install-btn svg{width:17px;height:17px}}
