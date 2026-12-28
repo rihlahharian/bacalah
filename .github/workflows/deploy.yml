@@ -1,5 +1,5 @@
 
-name: Deploy Bacalah2 to GitHub Pages
+name: Deploy Bacalah to GitHub Pages
 
 on:
   push:
